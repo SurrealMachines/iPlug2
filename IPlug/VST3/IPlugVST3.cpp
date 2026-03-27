@@ -182,6 +182,45 @@ tresult PLUGIN_API IPlugVST3::getMidiControllerAssignment(int32 busIndex, int16 
   return kResultFalse;
 }
 
+#pragma mark INoteExpressionController overrides
+
+int32 PLUGIN_API IPlugVST3::getNoteExpressionCount(int32 busIndex, int16 channel)
+{
+  return 2; // kTuningTypeID + kBrightnessTypeID
+}
+
+tresult PLUGIN_API IPlugVST3::getNoteExpressionInfo(int32 busIndex, int16 channel, int32 noteExpressionIndex, NoteExpressionTypeInfo& info)
+{
+  memset(&info, 0, sizeof(NoteExpressionTypeInfo));
+  switch (noteExpressionIndex)
+  {
+    case 0:
+      info.typeId       = kTuningTypeID;
+      info.valueDesc.defaultValue = 0.5;
+      info.valueDesc.minimum      = 0.0;
+      info.valueDesc.maximum      = 1.0;
+      info.valueDesc.stepCount    = 0;
+      info.flags                  = NoteExpressionTypeInfo::kIsBipolar;
+      UString(info.title, 128).fromAscii("Pitch");
+      UString(info.shortTitle, 128).fromAscii("Pitch");
+      UString(info.units, 128).fromAscii("st");
+      return kResultTrue;
+    case 1:
+      info.typeId       = kBrightnessTypeID;
+      info.valueDesc.defaultValue = 0.5;
+      info.valueDesc.minimum      = 0.0;
+      info.valueDesc.maximum      = 1.0;
+      info.valueDesc.stepCount    = 0;
+      info.flags                  = 0;
+      UString(info.title, 128).fromAscii("Slide");
+      UString(info.shortTitle, 128).fromAscii("Slide");
+      UString(info.units, 128).fromAscii("");
+      return kResultTrue;
+    default:
+      return kResultFalse;
+  }
+}
+
 #pragma mark IInfoListener overrides
 
 Steinberg::tresult PLUGIN_API IPlugVST3::setChannelContextInfos(Steinberg::Vst::IAttributeList* pList)

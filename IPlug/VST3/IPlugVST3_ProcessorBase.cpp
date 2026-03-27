@@ -11,6 +11,8 @@
 #include "pluginterfaces/vst/ivstparameterchanges.h"
 #include "pluginterfaces/vst/vstspeaker.h"
 #include "pluginterfaces/vst/ivstmidicontrollers.h"
+#include "pluginterfaces/vst/ivstnoteexpression.h"
+#include <algorithm>
 #include "public.sdk/source/vst/vsteventshelper.h"
 #include "IPlugVST3_ProcessorBase.h"
 
@@ -84,6 +86,18 @@ void IPlugVST3ProcessorBase::ProcessMidiIn(IEventList* pEventList, IPlugQueue<IM
             msg.MakeNoteOnMsg(event.noteOn.pitch, event.noteOn.velocity * 127, event.sampleOffset, event.noteOn.channel);
             ProcessMidiMsg(msg);
             processorQueue.Push(msg);
+            // Record noteId → channel for Note Expression routing
+            if (event.noteOn.noteId >= 0)
+            {
+              for (int j = 0; j < kNoteExprMapSize; j++)
+              {
+                if (mNoteIdChannelMap[j].noteId < 0)
+                {
+                  mNoteIdChannelMap[j] = { event.noteOn.noteId, event.noteOn.channel };
+                  break;
+                }
+              }
+            }
             break;
           }
             
@@ -92,6 +106,13 @@ void IPlugVST3ProcessorBase::ProcessMidiIn(IEventList* pEventList, IPlugQueue<IM
             msg.MakeNoteOffMsg(event.noteOff.pitch, event.sampleOffset, event.noteOff.channel);
             ProcessMidiMsg(msg);
             processorQueue.Push(msg);
+            // Remove noteId → channel mapping
+            if (event.noteOff.noteId >= 0)
+            {
+              for (int j = 0; j < kNoteExprMapSize; j++)
+                if (mNoteIdChannelMap[j].noteId == event.noteOff.noteId)
+                  mNoteIdChannelMap[j].noteId = -1;
+            }
             break;
           }
           case Event::kPolyPressureEvent:
@@ -99,6 +120,34 @@ void IPlugVST3ProcessorBase::ProcessMidiIn(IEventList* pEventList, IPlugQueue<IM
             msg.MakePolyATMsg(event.polyPressure.pitch, event.polyPressure.pressure * 127., event.sampleOffset, event.polyPressure.channel);
             ProcessMidiMsg(msg);
             processorQueue.Push(msg);
+            break;
+          }
+          case Event::kNoteExpressionValueEvent:
+          {
+            const NoteExpressionValueEvent& ne = event.noteExpressionValue;
+            // Look up channel for this noteId
+            int16 ch = 0;
+            for (int j = 0; j < kNoteExprMapSize; j++)
+              if (mNoteIdChannelMap[j].noteId == ne.noteId)
+                { ch = mNoteIdChannelMap[j].channel; break; }
+
+            if (ne.typeId == kTuningTypeID)
+            {
+              // kTuningTypeID: value 0.5 = no change, range -120 to +120 semitones
+              const double semitones = (ne.value - 0.5) * 240.0;
+              // Map to pitch wheel norm [-1, 1] using 48-semitone MPE range
+              const double pwNorm = std::max(-1.0, std::min(1.0, semitones / 48.0));
+              msg.MakePitchWheelMsg(pwNorm, ch, event.sampleOffset);
+              ProcessMidiMsg(msg);
+              processorQueue.Push(msg);
+            }
+            else if (ne.typeId == kBrightnessTypeID)
+            {
+              // kBrightnessTypeID → CC74 (MPE slide)
+              msg.MakeControlChangeMsg((IMidiMsg::EControlChangeMsg)74, ne.value, ch, event.sampleOffset);
+              ProcessMidiMsg(msg);
+              processorQueue.Push(msg);
+            }
             break;
           }
           case Event::kDataEvent:

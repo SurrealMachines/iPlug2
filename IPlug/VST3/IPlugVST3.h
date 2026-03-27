@@ -27,6 +27,7 @@
 #include "pluginterfaces/vst/vsttypes.h"
 #include "pluginterfaces/vst/ivstcontextmenu.h"
 #include "pluginterfaces/vst/ivstchannelcontextinfo.h"
+#include "pluginterfaces/vst/ivstnoteexpression.h"
 
 #include "IPlugAPIBase.h"
 #include "IPlugProcessor.h"
@@ -48,6 +49,7 @@ class IPlugVST3 : public IPlugAPIBase
                 , public Steinberg::Vst::SingleComponentEffect
                 , public Steinberg::Vst::IMidiMapping
                 , public Steinberg::Vst::ChannelContext::IInfoListener
+                , public Steinberg::Vst::INoteExpressionController
 {
 public:
   using ViewType = IPlugVST3View<IPlugVST3>;
@@ -160,9 +162,16 @@ public:
    
   // Interface    
   OBJ_METHODS(IPlugVST3, SingleComponentEffect)
+  // INoteExpressionController — declares MPE note expression support to the host
+  Steinberg::int32 PLUGIN_API getNoteExpressionCount(Steinberg::int32 busIndex, Steinberg::int16 channel) override;
+  Steinberg::tresult PLUGIN_API getNoteExpressionInfo(Steinberg::int32 busIndex, Steinberg::int16 channel, Steinberg::int32 noteExpressionIndex, Steinberg::Vst::NoteExpressionTypeInfo& info) override;
+  Steinberg::tresult PLUGIN_API getNoteExpressionStringByValue(Steinberg::int32 busIndex, Steinberg::int16 channel, Steinberg::Vst::NoteExpressionTypeID id, Steinberg::Vst::NoteExpressionValue valueNormalized, Steinberg::Vst::String128 string) override { return Steinberg::kNotImplemented; }
+  Steinberg::tresult PLUGIN_API getNoteExpressionValueByString(Steinberg::int32 busIndex, Steinberg::int16 channel, Steinberg::Vst::NoteExpressionTypeID id, const Steinberg::Vst::TChar* string, Steinberg::Vst::NoteExpressionValue& valueNormalized) override { return Steinberg::kNotImplemented; }
+
   DEFINE_INTERFACES
     DEF_INTERFACE(IMidiMapping)
     DEF_INTERFACE(IInfoListener)
+    DEF_INTERFACE(INoteExpressionController)
   END_DEFINE_INTERFACES(SingleComponentEffect)
   REFCOUNT_METHODS(SingleComponentEffect)
 

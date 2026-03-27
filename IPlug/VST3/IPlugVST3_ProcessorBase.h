@@ -197,6 +197,11 @@ private:
   Steinberg::Vst::ProcessContext mProcessContext;
   IMidiQueue mMidiOutputQueue;
   bool mSidechainActive = false;
+
+  // Note Expression: maps VST3 noteId → MIDI channel for per-note expression routing
+  static constexpr int kNoteExprMapSize = 16;
+  struct NoteIdChannel { Steinberg::int32 noteId = -1; Steinberg::int16 channel = 0; };
+  NoteIdChannel mNoteIdChannelMap[kNoteExprMapSize];
 };
 
 END_IPLUG_NAMESPACE
