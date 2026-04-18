@@ -1549,6 +1549,13 @@ public:
    * @return /c true on handled */
   bool OnMouseWheel(float x, float y, const IMouseMod& mod, float delta);
 
+  /** @param x The X coordinate at which the horizontal scroll event occurred
+   * @param y The Y coordinate at which the horizontal scroll event occurred
+   * @param mod IMouseMod struct contain information about the modifiers held
+   * @param delta Horizontal scroll amount (positive = right, negative = left)
+   * @return \c true on handled */
+  bool OnMouseHWheel(float x, float y, const IMouseMod& mod, float delta);
+
   /** @param x The X coordinate of the mouse cursor at the time of the key press
    * @param y The Y coordinate of the mouse cursor at the time of the key press
    * @param key Info about the keypress

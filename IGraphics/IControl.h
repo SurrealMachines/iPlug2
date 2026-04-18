@@ -113,6 +113,13 @@ public:
    * @param d The delta value (difference) since the last mouse wheel event */
   virtual void OnMouseWheel(float x, float y, const IMouseMod& mod, float d) {};
 
+  /** Implement this method to respond to a horizontal scroll/swipe event on this control.
+   * @param x The X coordinate of the mouse event
+   * @param y The Y coordinate of the mouse event
+   * @param mod A struct indicating which modifier keys are held for the event
+   * @param d The horizontal delta value (positive = right, negative = left) */
+  virtual void OnMouseHWheel(float x, float y, const IMouseMod& mod, float d) {};
+
   /** Implement this method to respond to a key down event on this control. 
    * @param x The X coordinate of the mouse at the time of this key down event
    * @param y The Y coordinate of the mouse at the time of this key down event

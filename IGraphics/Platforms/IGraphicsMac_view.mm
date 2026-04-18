@@ -981,9 +981,15 @@ static CVReturn displayLinkCallback(CVDisplayLinkRef displayLink, const CVTimeSt
 {
   if (mTextFieldView) [self endUserInput ];
   IMouseInfo info = [self getMouseLeft:pEvent];
-  float d = [pEvent deltaY];
+  float dy = [pEvent deltaY];
+  float dx = [pEvent deltaX];
   if (mGraphics)
-    mGraphics->OnMouseWheel(info.x, info.y, info.ms, d);
+  {
+    if (dy != 0.f)
+      mGraphics->OnMouseWheel(info.x, info.y, info.ms, dy);
+    if (dx != 0.f)
+      mGraphics->OnMouseHWheel(info.x, info.y, info.ms, dx);
+  }
 }
 
 static void MakeCursorFromName(NSCursor*& cursor, const char *name)
