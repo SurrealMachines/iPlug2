@@ -1308,7 +1308,11 @@ static void MakeCursorFromName(NSCursor*& cursor, const char *name)
 
 - (NSString*) view: (NSView*) pView stringForToolTip: (NSToolTipTag) tag point: (NSPoint) point userData: (void*) pData
 {
-  int c = mGraphics ? GetMouseOver(mGraphics) : -1;
+  // Belt-and-braces: even if any code path leaves a stale tooltip rect
+  // registered after the host toggles tooltips off, the OS query for the
+  // string returns empty so nothing is drawn.
+  if (!mGraphics || !mGraphics->TooltipsEnabled()) return @"";
+  int c = GetMouseOver(mGraphics);
   if (c < 0) return @"";
 
   const char* tooltip = mGraphics->GetControl(c)->GetTooltip();

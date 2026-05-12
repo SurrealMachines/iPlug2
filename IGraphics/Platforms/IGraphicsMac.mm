@@ -374,12 +374,17 @@ void IGraphicsMac::ForceEndUserEdit()
 
 void IGraphicsMac::UpdateTooltips()
 {
-  if (!(mView && TooltipsEnabled()))
-    return;
+  if (!mView) return;
 
   @autoreleasepool {
 
+  // Always strip the previously-registered NSView tooltip rects, even when
+  // tooltips have just been disabled — otherwise the OS keeps showing them
+  // because the rects survive the EnableTooltips(false) call. Only the
+  // re-registration loop below is gated on TooltipsEnabled().
   [(IGRAPHICS_VIEW*) mView removeAllToolTips];
+
+  if (!TooltipsEnabled()) return;
 
   if (GetPopupMenuControl() && GetPopupMenuControl()->GetState() > IPopupMenuControl::kCollapsed)
   {
@@ -399,7 +404,7 @@ void IGraphicsMac::UpdateTooltips()
   };
 
   ForStandardControlsFunc(func);
-  
+
   }
 }
 
