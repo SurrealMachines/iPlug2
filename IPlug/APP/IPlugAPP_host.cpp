@@ -479,11 +479,12 @@ bool IPlugAPPHost::TryToChangeAudio()
   return false;
 }
 
-// If the stream is running on a fallback device because the remembered one
-// wasn't connected, and the remembered one is available again, switch back to
-// it. Called when the preferences dialog opens, just after re-probing, so
-// plugging your interface back in and opening the dialog is enough to return to
-// it. Returns true if the audio stream was restarted.
+// Get audio going again on the remembered device when something has knocked it
+// off. Called when the preferences dialog opens, just after re-probing, so
+// plugging your interface back in and opening the dialog is enough. Covers two
+// cases: we are playing through a fallback because the remembered device was
+// missing, and the stream is dead because the device it was using went away.
+// Returns true if the audio stream was restarted.
 bool IPlugAPPHost::ReconnectPreferredAudioDevice()
 {
 #if defined OS_WIN
@@ -494,14 +495,20 @@ bool IPlugAPPHost::ReconnectPreferredAudioDevice()
 #endif
   auto outputID = GetAudioDeviceID(mState.mAudioOutDev.Get());
 
-  // "Available again but not what we are playing through" is the thing to act
-  // on. If a remembered device is still missing there is nothing to go back to.
+  // "Available again but not what we are playing through" is one case to act on.
+  // If a remembered device is still missing there is nothing to go back to.
   bool inputIsBack = inputID && mActiveInputDevID && inputID.value() != mActiveInputDevID.value();
   bool outputIsBack = outputID && mActiveOutputDevID && outputID.value() != mActiveOutputDevID.value();
 
-  if (inputIsBack || outputIsBack)
+  // The other case: the stream is not running. Unplugging a device in use makes
+  // RtAudio close the stream, and nothing reopens it. Comparing device IDs
+  // doesn't catch this - CoreAudio usually hands the same ID back when you plug
+  // the interface in again, so the IDs match while the stream is still dead.
+  bool streamIsDead = !mDAC || !mDAC->isStreamRunning();
+
+  if (inputIsBack || outputIsBack || streamIsDead)
   {
-    DBGMSG("The remembered audio device is back, switching to it\n");
+    DBGMSG("Restarting audio on the remembered device\n");
     return TryToChangeAudio();
   }
 
