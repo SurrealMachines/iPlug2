@@ -187,7 +187,9 @@ void IPlugAPPHost::PopulateAudioDialogs(HWND hwndDlg)
 //    SendDlgItemMessage(hwndDlg,IDC_CB_MONO_INPUT,BM_SETCHECK, BST_UNCHECKED,0);
 //  }
 
-//  Populate buffer size combobox
+//  Populate buffer size combobox (reset first so re-populating never doubles up)
+  SendDlgItemMessage(hwndDlg,IDC_COMBO_AUDIO_BUF_SIZE,CB_RESETCONTENT,0,0);
+
   for (int i = 0; i< kNumBufferSizeOptions; i++)
   {
     SendDlgItemMessage(hwndDlg,IDC_COMBO_AUDIO_BUF_SIZE,CB_ADDSTRING,0,(LPARAM)kBufferSizeOptions[i].c_str());
@@ -206,6 +208,12 @@ bool IPlugAPPHost::PopulateMidiDialogs(HWND hwndDlg)
     return false;
   else
   {
+    // Reset first so re-populating never doubles up the lists
+    SendDlgItemMessage(hwndDlg,IDC_COMBO_MIDI_IN_DEV,CB_RESETCONTENT,0,0);
+    SendDlgItemMessage(hwndDlg,IDC_COMBO_MIDI_OUT_DEV,CB_RESETCONTENT,0,0);
+    SendDlgItemMessage(hwndDlg,IDC_COMBO_MIDI_IN_CHAN,CB_RESETCONTENT,0,0);
+    SendDlgItemMessage(hwndDlg,IDC_COMBO_MIDI_OUT_CHAN,CB_RESETCONTENT,0,0);
+
     for (int i=0; i<mMidiInputDevNames.size(); i++)
     {
       SendDlgItemMessage(hwndDlg,IDC_COMBO_MIDI_IN_DEV,CB_ADDSTRING,0,(LPARAM)mMidiInputDevNames[i].c_str());
@@ -305,9 +313,16 @@ WDL_DLGRET IPlugAPPHost::PreferencesDlgProc(HWND hwndDlg, UINT uMsg, WPARAM wPar
   switch(uMsg)
   {
     case WM_INITDIALOG:
+      // Re-scan the hardware every time the dialog opens, so audio interfaces
+      // and MIDI controllers connected since the app launched appear in the
+      // lists. Done here rather than in PopulatePreferencesDialog() because
+      // that function is split per-platform, and this applies to all of them.
+      _this->ProbeAudioIO();
+      _this->ProbeMidiIO();
+
       _this->PopulatePreferencesDialog(hwndDlg);
       mTempState = mState;
-      
+
       return TRUE;
 
     case WM_COMMAND:

@@ -272,6 +272,11 @@ int IPlugAPPHost::GetMIDIPortNumber(ERoute direction, const char* nameToTest) co
   return -1;
 }
 
+// Re-scan the machine for audio devices and cache their IDs.
+// Safe to call repeatedly: everything it fills is cleared first. It is re-run
+// every time the preferences dialog opens, so devices connected after the app
+// launched show up in the dropdowns. RtAudio re-enumerates the hardware inside
+// getDeviceIds(), so this always reflects what is plugged in right now.
 void IPlugAPPHost::ProbeAudioIO()
 {
   DBGMSG("\nRtAudio Version %s", RtAudio::getVersion().c_str());
@@ -280,6 +285,11 @@ void IPlugAPPHost::ProbeAudioIO()
 
   mAudioInputDevIDs.clear();
   mAudioOutputDevIDs.clear();
+
+  // Forget the previous defaults too - if the OS default device was unplugged,
+  // its stale ID must not survive into the fallback logic in TryToChangeAudio()
+  mDefaultInputDev = std::nullopt;
+  mDefaultOutputDev = std::nullopt;
 
   auto deviceIDs = mDAC->getDeviceIds();
 
@@ -309,12 +319,21 @@ void IPlugAPPHost::ProbeAudioIO()
   }
 }
 
+// Re-scan the machine for MIDI ports and cache their names.
+// Safe to call repeatedly: the name lists are cleared first, otherwise a second
+// call would append a whole duplicate set of ports to the dropdowns. It is
+// re-run every time the preferences dialog opens, so controllers connected
+// after the app launched show up. RtMidi queries the OS on getPortCount(), so
+// this always reflects what is plugged in right now.
 void IPlugAPPHost::ProbeMidiIO()
 {
   if (!mMidiIn || !mMidiOut)
     return;
   else
   {
+    mMidiInputDevNames.clear();
+    mMidiOutputDevNames.clear();
+
     int nInputPorts = mMidiIn->getPortCount();
 
     mMidiInputDevNames.push_back(OFF_TEXT);
