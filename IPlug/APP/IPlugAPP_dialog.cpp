@@ -131,11 +131,22 @@ void IPlugAPPHost::PopulateDriverSpecificControls(HWND hwndDlg)
   SendDlgItemMessage(hwndDlg,IDC_COMBO_AUDIO_IN_DEV,CB_RESETCONTENT,0,0);
   SendDlgItemMessage(hwndDlg,IDC_COMBO_AUDIO_OUT_DEV,CB_RESETCONTENT,0,0);
 
+  // Select the remembered device. If it isn't connected, fall back to showing
+  // whichever device the stream is actually running on, rather than silently
+  // pointing at the first one in the list.
+  bool foundPreferredIn = false;
+  bool foundPreferredOut = false;
+
   for (int i = 0; i<mAudioInputDevIDs.size(); i++)
   {
     SendDlgItemMessage(hwndDlg,IDC_COMBO_AUDIO_IN_DEV,CB_ADDSTRING,0,(LPARAM)GetAudioDeviceName(mAudioInputDevIDs[i]).c_str());
 
     if (std::string_view(GetAudioDeviceName(mAudioInputDevIDs[i])) == mState.mAudioInDev.Get())
+    {
+      indevidx = i;
+      foundPreferredIn = true;
+    }
+    else if (!foundPreferredIn && mActiveInputDevID && mAudioInputDevIDs[i] == mActiveInputDevID.value())
       indevidx = i;
   }
 
@@ -144,6 +155,11 @@ void IPlugAPPHost::PopulateDriverSpecificControls(HWND hwndDlg)
     SendDlgItemMessage(hwndDlg,IDC_COMBO_AUDIO_OUT_DEV,CB_ADDSTRING,0,(LPARAM)GetAudioDeviceName(mAudioOutputDevIDs[i]).c_str());
 
     if (std::string_view(GetAudioDeviceName(mAudioOutputDevIDs[i])) == mState.mAudioOutDev.Get())
+    {
+      outdevidx = i;
+      foundPreferredOut = true;
+    }
+    else if (!foundPreferredOut && mActiveOutputDevID && mAudioOutputDevIDs[i] == mActiveOutputDevID.value())
       outdevidx = i;
   }
 
@@ -326,6 +342,10 @@ WDL_DLGRET IPlugAPPHost::PreferencesDlgProc(HWND hwndDlg, UINT uMsg, WPARAM wPar
       // that function is split per-platform, and this applies to all of them.
       _this->ProbeAudioIO();
       _this->ProbeMidiIO();
+
+      // If we have been running on a fallback because the remembered audio
+      // device was missing, and it is plugged back in, return to it now
+      _this->ReconnectPreferredAudioDevice();
 
       _this->PopulatePreferencesDialog(hwndDlg);
       mTempState = mState;

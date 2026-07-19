@@ -202,6 +202,7 @@ public:
 
   bool TryToChangeAudioDriverType();
   bool TryToChangeAudio();
+  bool ReconnectPreferredAudioDevice();
   bool SelectMIDIDevice(ERoute direction, const char* portName);
   
   static int AudioCallback(void* pOutputBuffer, void* pInputBuffer, uint32_t nFrames, double streamTime, RtAudioStreamStatus status, void* pUserData);
@@ -239,6 +240,11 @@ private:
   std::optional<uint32_t> mDefaultInputDev;
   /** The ID of the operating system's default output device if detected */
   std::optional<uint32_t> mDefaultOutputDev;
+  /** The device the running stream actually uses. Not always the one named in
+   * mState - if that device wasn't connected we fall back to the default while
+   * still remembering the preference. */
+  std::optional<uint32_t> mActiveInputDevID;
+  std::optional<uint32_t> mActiveOutputDevID;
     
   WDL_String mINIPath;
 

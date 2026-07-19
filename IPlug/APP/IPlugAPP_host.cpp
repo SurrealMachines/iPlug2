@@ -436,15 +436,17 @@ bool IPlugAPPHost::TryToChangeAudio()
   bool failedToFindDevice = false;
   bool resetToDefault = false;
 
+  // If a remembered device isn't connected we run on the system default
+  // instead, but we deliberately leave the remembered name alone in mState (and
+  // so in the ini file). Overwriting it here meant one launch without your
+  // interface plugged in replaced it with the built-in output for good.
+  // ReconnectPreferredAudioDevice() switches back once it reappears.
   if (!inputID)
   {
     if (mDefaultInputDev)
     {
       resetToDefault = true;
       inputID = mDefaultInputDev;
-
-      if (mAudioInputDevIDs.size())
-        mState.mAudioInDev.Set(GetAudioDeviceName(inputID.value()).c_str());
     }
     else
       failedToFindDevice = true;
@@ -456,9 +458,6 @@ bool IPlugAPPHost::TryToChangeAudio()
     {
       resetToDefault = true;
       outputID = mDefaultOutputDev;
-
-      if (mAudioOutputDevIDs.size())
-        mState.mAudioOutDev.Set(GetAudioDeviceName(outputID.value()).c_str());
     }
     else
       failedToFindDevice = true;
@@ -466,8 +465,7 @@ bool IPlugAPPHost::TryToChangeAudio()
 
   if (resetToDefault)
   {
-    DBGMSG("Couldn't find previous audio device, reseting to default\n");
-    UpdateINI();
+    DBGMSG("Couldn't find the remembered audio device, using the default for now\n");
   }
 
   if (failedToFindDevice)
@@ -476,6 +474,35 @@ bool IPlugAPPHost::TryToChangeAudio()
   if (inputID && outputID)
   {
     return InitAudio(inputID.value(), outputID.value(), mState.mAudioSR, mState.mBufferSize);
+  }
+
+  return false;
+}
+
+// If the stream is running on a fallback device because the remembered one
+// wasn't connected, and the remembered one is available again, switch back to
+// it. Called when the preferences dialog opens, just after re-probing, so
+// plugging your interface back in and opening the dialog is enough to return to
+// it. Returns true if the audio stream was restarted.
+bool IPlugAPPHost::ReconnectPreferredAudioDevice()
+{
+#if defined OS_WIN
+  // ASIO has one device, the output name is used for the input too
+  auto inputID = GetAudioDeviceID(mState.mAudioDriverType == kDeviceASIO ? mState.mAudioOutDev.Get() : mState.mAudioInDev.Get());
+#else
+  auto inputID = GetAudioDeviceID(mState.mAudioInDev.Get());
+#endif
+  auto outputID = GetAudioDeviceID(mState.mAudioOutDev.Get());
+
+  // "Available again but not what we are playing through" is the thing to act
+  // on. If a remembered device is still missing there is nothing to go back to.
+  bool inputIsBack = inputID && mActiveInputDevID && inputID.value() != mActiveInputDevID.value();
+  bool outputIsBack = outputID && mActiveOutputDevID && outputID.value() != mActiveOutputDevID.value();
+
+  if (inputIsBack || outputIsBack)
+  {
+    DBGMSG("The remembered audio device is back, switching to it\n");
+    return TryToChangeAudio();
   }
 
   return false;
@@ -646,6 +673,12 @@ bool IPlugAPPHost::InitAudio(uint32_t inID, uint32_t outID, uint32_t sr, uint32_
     DBGMSG("Error starting stream: %s\n", mDAC->getErrorText().c_str());
     return false;
   }
+
+  // Remember what we are actually playing through. This is not necessarily the
+  // device named in mState - if that one wasn't connected we are on a fallback,
+  // and the dialog needs to show the truth rather than the preference.
+  mActiveInputDevID = inID;
+  mActiveOutputDevID = outID;
 
   mActiveState = mState;
 
