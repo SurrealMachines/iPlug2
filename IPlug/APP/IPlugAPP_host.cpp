@@ -489,8 +489,10 @@ bool IPlugAPPHost::SelectMIDIDevice(ERoute direction, const char* pPortName)
   {
     if (port == -1)
     {
-      mState.mMidiInDev.Set(OFF_TEXT);
-      UpdateINI();
+      // The remembered device isn't connected right now. Keep its name in the
+      // state and the INI so it can be reconnected when it comes back - this
+      // used to overwrite the name with "off", so a single launch without the
+      // controller plugged in erased it permanently. Open no port for now.
       port = 0;
     }
 
@@ -531,11 +533,10 @@ bool IPlugAPPHost::SelectMIDIDevice(ERoute direction, const char* pPortName)
   {
     if (port == -1)
     {
-      mState.mMidiOutDev.Set(OFF_TEXT);
-      UpdateINI();
+      // Not connected right now - remember the name anyway, see above
       port = 0;
     }
-    
+
     if (mMidiOut)
     {
       //TODO: send all notes off?

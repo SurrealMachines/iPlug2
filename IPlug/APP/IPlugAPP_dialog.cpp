@@ -221,12 +221,18 @@ bool IPlugAPPHost::PopulateMidiDialogs(HWND hwndDlg)
 
     LRESULT indevidx = SendDlgItemMessage(hwndDlg,IDC_COMBO_MIDI_IN_DEV,CB_FINDSTRINGEXACT, -1, (LPARAM)mState.mMidiInDev.Get());
 
-    // if the midi port name wasn't found update the ini file, and set to off
     if (indevidx == -1)
     {
-      mState.mMidiInDev.Set("off");
-      UpdateINI();
+      // The remembered device isn't connected. Show "off", but keep the name in
+      // the state so it can be reconnected if it is plugged back in later.
       indevidx = 0;
+    }
+    else if (mMidiIn && !mMidiIn->isPortOpen())
+    {
+      // The remembered device is present but we have no port open for it -
+      // either it was missing at launch, or it was unplugged and plugged back
+      // in. Reconnect it now, so opening this dialog is all it takes.
+      SelectMIDIDevice(ERoute::kInput, mState.mMidiInDev.Get());
     }
 
     SendDlgItemMessage(hwndDlg,IDC_COMBO_MIDI_IN_DEV,CB_SETCURSEL, indevidx, 0);
@@ -238,12 +244,13 @@ bool IPlugAPPHost::PopulateMidiDialogs(HWND hwndDlg)
 
     LRESULT outdevidx = SendDlgItemMessage(hwndDlg,IDC_COMBO_MIDI_OUT_DEV,CB_FINDSTRINGEXACT, -1, (LPARAM)mState.mMidiOutDev.Get());
 
-    // if the midi port name wasn't found update the ini file, and set to off
     if (outdevidx == -1)
     {
-      mState.mMidiOutDev.Set("off");
-      UpdateINI();
-      outdevidx = 0;
+      outdevidx = 0; // not connected - show "off" but keep remembering it
+    }
+    else if (mMidiOut && !mMidiOut->isPortOpen())
+    {
+      SelectMIDIDevice(ERoute::kOutput, mState.mMidiOutDev.Get());
     }
 
     SendDlgItemMessage(hwndDlg,IDC_COMBO_MIDI_OUT_DEV,CB_SETCURSEL, outdevidx, 0);
